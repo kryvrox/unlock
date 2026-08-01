@@ -25,6 +25,13 @@ from relay import list_notifications, mark_notification_read, mark_all_read
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 app = Flask(__name__, static_folder=STATIC_DIR)
 
+# Schema creation has to happen at import time, not under `__main__`. A WSGI
+# server (gunicorn, uwsgi) imports this module rather than executing it, so a
+# `__main__`-only init leaves every worker talking to a database with no
+# tables — the deploy looks healthy and every request fails. init_db is
+# idempotent (CREATE TABLE IF NOT EXISTS), so running it per worker is safe.
+init_db(fresh=False)
+
 MAX_DOCUMENT_CHARS = 100_000
 
 
@@ -469,7 +476,7 @@ def get_workflow_events(goal_id):
 
 
 if __name__ == "__main__":
-    init_db(fresh=False)
+    # init_db already ran at import time above.
     # Support both UNLOCK_* and standard PORT/HOST variables for production deployment
     host = os.environ.get("UNLOCK_HOST", os.environ.get("HOST", "127.0.0.1"))
     port_str = os.environ.get("UNLOCK_PORT", os.environ.get("PORT", "8000"))
